@@ -1,9 +1,10 @@
 """  Created on 15/04/2024::
-------------- test.py -------------
+------------- test_api.py -------------
  
 **Authors**: L. Mingarelli
 """
 from ecbdata import ecbdata
+import json
 import pytest
 
 _MANUAL = False
@@ -25,6 +26,19 @@ class TestECBDATA:
     def test_error(self):
         with pytest.raises(Exception):
             ecbdata.get_series(series_key="ABC.CBA", start='2024-01-01', end='2024-03-01')
+
+    @pytest.mark.parametrize('fmt', ['jsondata', 'genericdata', 'structurespecificdata'])
+    def test_formats(self, fmt):
+        out = ecbdata.get_series(series_key=series_keys[0], lastnobservations=1, format=fmt)
+        assert isinstance(out, str) and out
+        if fmt == 'jsondata':
+            json.loads(out)
+        else:
+            assert out.lstrip().startswith('<?xml')
+
+    def test_bad_format(self):
+        with pytest.raises(ValueError):
+            ecbdata.get_series(series_key=series_keys[0], format='xlsx')
 
 
 

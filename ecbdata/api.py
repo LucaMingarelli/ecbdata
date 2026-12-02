@@ -3,12 +3,14 @@
  
 **Authors**: L. Mingarelli
 """
-
 import requests
 import re, io
+from typing import Literal, get_args
 import pandas as pd
 
 WSENTRYPOINT = 'https://data-api.ecb.europa.eu'
+Format = Literal['csvdata', 'jsondata', 'genericdata', 'structurespecificdata']
+FORMATS = get_args(Format)
 
 
 class ECB_DataPortal:
@@ -36,7 +38,7 @@ class ECB_DataPortal:
         self.connect(proxies=self.proxies, verify=self.verify)
 
 
-    def connect(self, proxies: dict=None, verify: bool or str=None):
+    def connect(self, proxies: dict | None = None, verify: bool | str | None = None):
         """
         Wrapper around :class:`requests:requests.Session`.
 
@@ -59,18 +61,18 @@ class ECB_DataPortal:
         self._session = session
 
 
-    def _search_string(self, series_key, start=None, end=None,
+    def _search_string(self, series_key: str, start=None, end=None,
                        detail=None, updatedafter=None,
                        firstnobservations=None, lastnobservations=None,
-                       includehistory=False
-                       ):
+                       includehistory=False, format='csvdata'
+                       ) -> str:
         """Constructs the url string for the options specified."""
         includehistory = 'true' if includehistory else 'false'
 
         decoded = re.findall(r"(\w+)\.", series_key)
         db = decoded[0]
         ticker_str = '.'.join(re.findall(r"\.(\w+)", series_key))
-        url = f"{WSENTRYPOINT}/service/data/{db}/{ticker_str}?format=csvdata"
+        url = f"{WSENTRYPOINT}/service/data/{db}/{ticker_str}?format={format}"
         if start: url += f'&startPeriod={start}'
         if end:   url += f'&endPeriod={end}'
         if detail: url += f"&detail={detail}"
@@ -98,9 +100,11 @@ class ECB_DataPortal:
                 print(f'REQUEST ERROR {response.status_code}: ')
                 response.raise_for_status()
 
-    def get_series(self, series_key, start: str=None, end: str=None,
-                   detail: str=None, updatedafter: str=None,
-                   firstnobservations: int=None, lastnobservations: int=None, includehistory: bool=False):
+    def get_series(self, series_key: str, start: str | None = None, end: str | None = None,
+                   detail: str | None = None, updatedafter: str | None = None,
+                   firstnobservations: int | None = None, lastnobservations: int | None = None,
+                   includehistory: bool = False,
+                   format: Format = 'csvdata') -> pd.DataFrame | str:
         """
         Downloads data for selected ticker.
 
@@ -113,22 +117,29 @@ class ECB_DataPortal:
             firstnobservations:  returns first `firstnobservations` observations.
             lastnobservations: returns last `lastnobservations` observations.
             includehistory: Using the includehistory parameter, you can instruct the web service to return previous versions of the matching data. This allows you to see how the data have evolved over time (i.e. see when new data were released, revised or deleted). Possible options are: false: only the version currently in production will be returned. This is the default. true: the version currently in production and all previous versions will be returned.
+            format: Output format. One of: csvdata: comma-separated values (default, returned as a pandas.DataFrame); jsondata: SDMX-JSON; genericdata: SDMX-ML 2.1 Generic Data; structurespecificdata: SDMX-ML 2.1 Structure Specific Data. Non-CSV formats are returned as the raw response text.
         Returns:
-            pandas.DataFrame
+            pandas.DataFrame if format is 'csvdata', else str
 
         Examples:
             >>> from ecbdata import ecbdata
             >>> df = ecbdata.get_series('ICP.M.U2.Y.XEF000.3.INX')
+            >>> xml = ecbdata.get_series('ICP.M.U2.Y.XEF000.3.INX', format='genericdata')
         """
+        if format not in FORMATS:
+            raise ValueError(f"format must be one of {FORMATS}, got {format!r}")
         # response = _session.get(url=f"{WSENTRYPOINT}/service/data/{db}/{ticker_str}?format=csvdata")
         response = self._session.get(url=self._search_string(series_key=series_key, start=start, end=end, detail=detail,
                                                              updatedafter=updatedafter,
                                                              firstnobservations=firstnobservations,
                                                              lastnobservations=lastnobservations,
-                                                             includehistory=includehistory))
+                                                             includehistory=includehistory,
+                                                             format=format))
         self.__response_handler(response=response)
-        df = pd.read_csv(io.StringIO(response.content.decode()))
-        return df
+        text = response.content.decode()
+        if format != 'csvdata':
+            return text
+        return pd.read_csv(io.StringIO(text))
 
 
 

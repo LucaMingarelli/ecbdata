@@ -26,6 +26,24 @@ df = ecbdata.get_series('ICP.M.U2.Y.XEF000.3.INX', start='2024-01', end='2024-03
 
 ```
 
+### Other formats
+
+By default data comes back as a `pandas.DataFrame` (`format='csvdata'`).
+Pass `format` to get the raw response text in another format instead:
+
+- `csvdata`: comma-separated values (default, parsed into a DataFrame)
+- `jsondata`: SDMX-JSON
+- `genericdata`: SDMX-ML 2.1 Generic Data
+- `structurespecificdata`: SDMX-ML 2.1 Structure Specific Data
+
+```python
+from ecbdata import ecbdata
+
+xml = ecbdata.get_series('ICP.M.U2.Y.XEF000.3.INX', format='genericdata')
+with open('hicp.xml', 'w', encoding='utf-8') as f:
+    f.write(xml)
+```
+
 When behind a proxy server, one can establish a connection as
 
 ```python
